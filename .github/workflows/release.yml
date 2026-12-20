@@ -37,7 +37,17 @@ jobs:
       # Signs + notarizes on macOS when the Apple secrets exist; without them the app is
       # ad-hoc signed so it opens via "Open Anyway" instead of reporting itself as damaged.
       - name: Package and publish
-        run: npx electron-builder ${{ matrix.platform }} --publish always ${{ (matrix.os == 'macos-14' && secrets.MAC_CERT_P12_BASE64 == '') && '-c.mac.identity=- -c.mac.notarize=false' || '' }}
+        shell: bash
+        run: |
+          args=(${{ matrix.platform }} --publish always)
+          # An empty CSC_LINK is treated as a path to a certificate, so remove it entirely.
+          if [ -z "$CSC_LINK" ]; then
+            unset CSC_LINK CSC_KEY_PASSWORD
+            if [ "$RUNNER_OS" = "macOS" ]; then
+              args+=(-c.mac.identity=- -c.mac.notarize=false)
+            fi
+          fi
+          npx electron-builder "${args[@]}"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.MAC_CERT_P12_BASE64 }}
